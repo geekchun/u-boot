@@ -61,6 +61,18 @@ config VIDEO_LOGO
 	  tools/logos/u-boot_logo.bmp and looks best when the display has a
 	  black background.
 
+config VIDEO_CONSOLE_TOP_PIXELS
+	int "Pixels kept free for the logo at the top of the console"
+	default 0
+	help
+	  On small panels the console used to start at the very top and
+	  overwrite the logo shown by CONFIG_VIDEO_LOGO. Setting this to the
+	  height of the logo area (in pixels) moves the first console row
+	  below it and keeps the console scrolling inside the remaining
+	  area, so logo and text no longer collide.
+
+	  Set to 0 to get the traditional behaviour.
+
 config BACKLIGHT
 	bool "Enable panel backlight uclass support"
 	default y
@@ -930,6 +942,20 @@ config VIDEO_SEPS525
 	help
 	  Enable support for the Syncoam PM-OLED display driver (RGB 160x128).
 	  Currently driver is supporting only SPI interface.
+
+config VIDEO_ST7789
+	bool "Enable video support for Sitronix ST7789V SPI LCD panels"
+	depends on DM_GPIO && DM_SPI
+	select VIDEO_DAMAGE
+	help
+	  Enable support for Sitronix ST7789V (and compatible) SPI TFT LCD
+	  panels, such as the common 240x240 modules. The panel is attached
+	  to an SPI bus and uses GPIOs for the D/C select, the reset line and
+	  optionally the backlight.
+
+	  Damage tracking is used so that only the parts of the frame buffer
+	  which changed are pushed to the panel, which keeps the console
+	  usable over the relatively slow SPI link.
 
 source "drivers/video/zynqmp/Kconfig"
 source "drivers/video/nexell/Kconfig"

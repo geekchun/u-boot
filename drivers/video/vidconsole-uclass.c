@@ -57,6 +57,15 @@ int vidconsole_entry_start(struct udevice *dev)
 	return ops->entry_start(dev);
 }
 
+/* First text row, keeping the logo area at the top of the display free */
+static int vidconsole_top_row(struct vidconsole_priv *priv)
+{
+	if (!priv->y_charsize)
+		return 0;
+
+	return CONFIG_VIDEO_CONSOLE_TOP_PIXELS / priv->y_charsize;
+}
+
 /* Move backwards one space */
 static int vidconsole_back(struct udevice *dev)
 {
@@ -75,8 +84,10 @@ static int vidconsole_back(struct udevice *dev)
 		priv->xcur_frac = (priv->cols - 1) *
 			VID_TO_POS(priv->x_charsize);
 		priv->ycur -= priv->y_charsize;
-		if (priv->ycur < 0)
-			priv->ycur = 0;
+		if (priv->ycur < vidconsole_top_row(priv) *
+					 priv->y_charsize)
+			priv->ycur = vidconsole_top_row(priv) *
+				     priv->y_charsize;
 	}
 	return video_sync(dev->parent, false);
 }
@@ -88,6 +99,7 @@ static void vidconsole_newline(struct udevice *dev)
 	struct udevice *vid_dev = dev->parent;
 	struct video_priv *vid_priv = dev_get_uclass_priv(vid_dev);
 	const int rows = CONFIG_VAL(CONSOLE_SCROLL_LINES);
+	const int top = vidconsole_top_row(priv);
 	int i, ret;
 
 	priv->xcur_frac = priv->xstart_frac;
@@ -97,7 +109,9 @@ static void vidconsole_newline(struct udevice *dev)
 	if (vid_priv->rot % 2 ?
 	    priv->ycur + priv->x_charsize > vid_priv->xsize :
 	    priv->ycur + priv->y_charsize > vid_priv->ysize) {
-		vidconsole_move_rows(dev, 0, rows, priv->rows - rows);
+		if (priv->rows - top - rows > 0)
+			vidconsole_move_rows(dev, top, top + rows,
+					     priv->rows - top - rows);
 		for (i = 0; i < rows; i++)
 			vidconsole_set_row(dev, priv->rows - i - 1,
 					   vid_priv->colour_bg);
@@ -145,8 +159,12 @@ static void set_cursor_position(struct udevice *dev, int row, int col)
 	struct vidconsole_priv *priv = dev_get_uclass_priv(dev);
 
 	/*
-	 * Ensure we stay in the bounds of the screen.
+	 * Ensure we stay in the bounds of the screen, and never in the
+	 * logo area at the top (console_clear() sends "CSI 1;1H", which
+	 * would otherwise pull the cursor back over the logo).
 	 */
+	if (row < vidconsole_top_row(priv))
+		row = vidconsole_top_row(priv);
 	if (row >= priv->rows)
 		row = priv->rows - 1;
 	if (col >= priv->cols)
@@ -314,7 +332,8 @@ static void vidconsole_escape_char(struct udevice *dev, char ch)
 				console_puts_select_stderr(true, "[vc err: video_sync]");
 #endif
 			}
-			priv->ycur = 0;
+			priv->ycur = vidconsole_top_row(priv) *
+				      priv->y_charsize;
 			priv->xcur_frac = priv->xstart_frac;
 		} else {
 			debug("unsupported clear mode: %d\n", mode);
@@ -757,6 +776,13 @@ static int vidconsole_post_probe(struct udevice *dev)
 	if (!priv->tab_width_frac)
 		priv->tab_width_frac = VID_TO_POS(priv->x_charsize) * 8;
 
+	/*
+	 * Start the console below the logo area: pre-console output is flushed
+	 * as soon as the device is registered, long before console_clear(),
+	 * so it has to begin at the first usable text row already.
+	 */
+	priv->ycur = vidconsole_top_row(priv) * priv->y_charsize;
+
 	if (dev_seq(dev)) {
 		snprintf(sdev->name, sizeof(sdev->name), "vidconsole%d",
 			 dev_seq(dev));
@@ -784,10 +810,12 @@ int vidconsole_clear_and_reset(struct udevice *dev)
 {
 	int ret;
 
+	struct vidconsole_priv *priv = dev_get_uclass_priv(dev);
+
 	ret = video_clear(dev_get_parent(dev));
 	if (ret)
 		return ret;
-	vidconsole_position_cursor(dev, 0, 0);
+	vidconsole_position_cursor(dev, 0, vidconsole_top_row(priv));
 
 	return 0;
 }
