@@ -32,7 +32,8 @@ CONFIG_ENV_SECT_SIZE=0x10000
 # reservation edge (~0x80e80000).
 CONFIG_BOOTCOMMAND="sf probe; sf read 0x80008000 0x140000 0x4c0000; sf read 0x80c00000 0x600000 0x10000; bootz 0x80008000 - 0x80c00000"
 CONFIG_USE_BOOTARGS=y
-CONFIG_BOOTARGS="console=ttyS0,115200 root=/dev/mtdblock4 rootfstype=jffs2 rw rootwait"
+# 内核日志输出屏幕
+CONFIG_BOOTARGS="console=tty1 console=ttyS0,115200 root=/dev/mtdblock4 rootfstype=jffs2 rw rootwait vt.global_cursor_default=0"
 CONFIG_SPI=y
 CONFIG_VIDEO=y
 CONFIG_VIDEO_ST7789=y
