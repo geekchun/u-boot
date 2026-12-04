@@ -9,9 +9,30 @@ CONFIG_DRAM_ZQ=0
 # CONFIG_OF_UPSTREAM is not set
 # CONFIG_VIDEO_SUNXI is not set
 CONFIG_SPL_SPI_SUNXI=y
+# suniv has no ATF: u-boot-sunxi-with-spl.bin is a single blob, SPL at 0x0
+# and u-boot.bin (legacy image header) at 0x8000. Must match binman's layout.
+CONFIG_SYS_SPI_U_BOOT_OFFS=0x8000
 CONFIG_MTD=y
+CONFIG_SPI_FLASH=y
+CONFIG_DM_SPI_FLASH=y
 CONFIG_SPI_FLASH_WINBOND=y
 CONFIG_SPI_FLASH_XTX=y
+CONFIG_CMD_SF=y
+CONFIG_CMD_BOOTZ=y
+CONFIG_ENV_IS_IN_SPI_FLASH=y
+CONFIG_ENV_OFFSET=0x100000
+CONFIG_ENV_SIZE=0x10000
+CONFIG_ENV_SECT_SIZE=0x10000
+# Load addresses are written out literally on purpose. The sunxi defaults for a
+# 32MiB DRAM part (kernel_addr_r=0x81000000, fdt_addr_r=0x81d50000) fall inside
+# the LMB region that lib/lmb.c reserves for U-Boot (all RAM from
+# start_addr_sp - CONFIG_STACK_SIZE=16MiB up to ram_top), so `sf read` aborts
+# with "trying to overwrite reserved memory" and the kernel never reaches DRAM.
+# 0x80008000 is the ARM TEXT_OFFSET window, 0x80c00000 is well below the
+# reservation edge (~0x80e80000).
+CONFIG_BOOTCOMMAND="sf probe; sf read 0x80008000 0x140000 0x4c0000; sf read 0x80c00000 0x600000 0x10000; bootz 0x80008000 - 0x80c00000"
+CONFIG_USE_BOOTARGS=y
+CONFIG_BOOTARGS="console=ttyS0,115200 root=/dev/mtdblock4 rootfstype=jffs2 rw rootwait"
 CONFIG_SPI=y
 CONFIG_VIDEO=y
 CONFIG_VIDEO_ST7789=y

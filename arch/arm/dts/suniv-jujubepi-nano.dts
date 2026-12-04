@@ -59,6 +59,43 @@
 		compatible = "winbond,w25q128", "jedec,spi-nor";
 		reg = <0>;
 		spi-max-frequency = <40000000>;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 {
+				/* u-boot-sunxi-with-spl.bin: SPL at 0x0,
+				 * u-boot.bin at 0x8000
+				 */
+				label = "u-boot";
+				reg = <0x000000 0x100000>;
+				read-only;
+			};
+
+			partition@100000 {
+				label = "u-boot-env";
+				reg = <0x100000 0x040000>;
+			};
+
+			partition@140000 {
+				label = "kernel";
+				reg = <0x140000 0x4c0000>;
+				read-only;
+			};
+
+			partition@600000 {
+				label = "dtb";
+				reg = <0x600000 0x040000>;
+				read-only;
+			};
+
+			partition@640000 {
+				label = "rootfs";
+				reg = <0x640000 0x9c0000>;
+			};
+		};
 	};
 };
 
