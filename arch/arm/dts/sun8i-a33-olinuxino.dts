@@ -81,9 +81,26 @@
 	status = "okay";
 };
 
+&pio {
+	/*
+	 * fex: sdc_det = port:PB04<4><1><2><default>
+	 * PB4 是 SD 卡检测脚，上拉、卡插入时接地。dtsi 里 mmc0 的
+	 * pinctrl-0 只有 mmc0_pins(PF0-PF5)，没管 PB4，导致它停留在
+	 * BROM 设置的 SDC_DET 功能上，cd-gpios 读不到正确电平。
+	 * 这里显式把它配成带内部上拉的 GPIO 输入。
+	 */
+	mmc0_cd_pin: mmc0-cd-pin {
+		pins = "PB4";
+		function = "gpio_in";
+		bias-pull-up;
+	};
+};
+
 &mmc0 {
 	vmmc-supply = <&reg_dcdc1>;
 	bus-width = <4>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&mmc0_pins>, <&mmc0_cd_pin>;
 	cd-gpios = <&pio 1 4 GPIO_ACTIVE_LOW>; /* PB4 */
 	status = "okay";
 };
